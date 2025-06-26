@@ -10,7 +10,7 @@
 #include <sstream>
 #include <chrono>
 
-namespace DebugTools{
+namespace DecToolsBox{
 
 
 struct CallerInfo{
@@ -190,6 +190,6 @@ static Messenger error_messenger = {std::make_unique<ErrorOutputWrapper>(), "ERR
 
 
 
-#define DEBUG_MSG(P_ARGS) DebugTools::debug_messenger << DebugTools::GetCallerInfo(std::source_location::current())  << P_ARGS << DebugTools::Flag::FLAG__END
-#define INFO_MSG(P_ARGS) DebugTools::info_messenger << DebugTools::GetCallerInfo(std::source_location::current())  << P_ARGS << DebugTools::Flag::FLAG__END
-#define ERROR_MSG(P_ARGS) DebugTools::error_messenger << DebugTools::GetCallerInfo(std::source_location::current())  << P_ARGS << DebugTools::Flag::FLAG__END
+#define DEBUG_MSG(P_ARGS) DecToolsBox::debug_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define INFO_MSG(P_ARGS) DecToolsBox::info_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define ERROR_MSG(P_ARGS) DecToolsBox::error_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
