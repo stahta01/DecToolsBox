@@ -129,13 +129,12 @@ public:
         p_self.m_stream << str;
         return p_self;
     }
-    friend Messenger& operator<<(Messenger& p_self, char* p_data) {
+    friend Messenger& operator<<(Messenger& p_self, char* p_data) noexcept {
         std::string str = p_data;
         p_self.m_stream << str;
         return p_self;
     }
-
-
+    
     template<typename  T>
     friend Messenger& operator<<(Messenger& p_self, T p_data) {
         if constexpr (std::is_convertible_v<T, std::string>){
