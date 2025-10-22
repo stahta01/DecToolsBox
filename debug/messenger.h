@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -76,9 +77,10 @@ public:
 class SuccessOutputWrapper : public OutputWrapper{
 public:
     void print(std::string p_str) override{
-        std::cout << "\033[92m" << p_str << "\033[0m" << std::endl;
+        std::cout << "\033[32m" << p_str << "\033[0m" << std::endl;
     }
 };
+	
 
 enum class Flag{
     FLAG__END,
@@ -166,17 +168,36 @@ private:
         ret += "[";
         ret += m_type;
         ret += "]";
+
+        int padding_space_count1 = 10 - ret.length();
+        for(int i = 0; i < padding_space_count1; i++){
+            ret += " ";
+        }
+
         ret += "[";
         ret += GetSystemTime();
         ret += "]";
+
+        int padding_space_count2 = 21 - ret.length();
+        for(int i = 0; i < padding_space_count2; i++){
+            ret += " ";
+        }
+
         if(m_caller != ""){
             ret += "[";
             ret += m_caller;
-            ret += "] ";
+            ret += "]";
         }else{
-            ret+= " ";
+            ret += " ";
         }
-        ret += "|| ";
+
+        int padding_space_count3 = 50 - ret.length();
+        for(int i = 0; i < padding_space_count3; i++){
+            ret += " ";
+        }
+
+        ret += "|";
+
         ret += m_stream.str();
 
         m_output->print(ret);

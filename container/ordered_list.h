@@ -297,7 +297,7 @@ public:
         inline T* operator*() { return current; }
         inline ReverseIterator& operator++() {
             auto it = storage->find(current);
-            if (it != storage->begin()) {
+            if (it != storage->end()) {
                 current = it->second.front;
             } else {
                 current = nullptr;
@@ -306,7 +306,7 @@ public:
         }
         inline ReverseIterator& operator++(int) {
             auto it = storage->find(current);
-            if (it != storage->begin()) {
+            if (it != storage->end()) {
                 current = it->second.front;
             } else {
                 current = nullptr;
