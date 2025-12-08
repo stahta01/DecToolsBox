@@ -7,7 +7,7 @@
 #include <assert.h>
 
 template <typename T>
-class ordered_list{
+class OrderedList{
 private:
     enum class ElementType{
         ET_FIRST,
@@ -285,37 +285,59 @@ public:
     Iterator begin() { return Iterator(first, &storage); }
     Iterator end() { return Iterator(nullptr, &storage); }
 
-    
     class ReverseIterator {
     private:
         T* current;
         std::map<T*, Arrow>* storage;
 
     public:
-        ReverseIterator(T* start, std::map<T*, Arrow>* storage) : current(start), storage(storage) {}
+        ReverseIterator(T* start, std::map<T*, Arrow>* storage) 
+            : current(start), storage(storage) {}
 
         inline T* operator*() { return current; }
+
         inline ReverseIterator& operator++() {
+            if (current == nullptr) return *this;
+
             auto it = storage->find(current);
-            if (it != storage->end()) {
-                current = it->second.front;
-            } else {
+            if (it == storage->end()) {
                 current = nullptr;
+                return *this;
             }
+
+            T* next = it->second.front;
+            if (next == nullptr) {
+                current = nullptr;
+                return *this;
+            }
+
+            if (next == current) {
+                current = nullptr;
+                return *this;
+            }
+
+            if (!storage->contains(next)) {
+                current = nullptr;
+                return *this;
+            }
+
+            current = next;
             return *this;
         }
-        inline ReverseIterator& operator++(int) {
-            auto it = storage->find(current);
-            if (it != storage->end()) {
-                current = it->second.front;
-            } else {
-                current = nullptr;
-            }
-            return *this;
+
+        inline ReverseIterator operator++(int) {
+            ReverseIterator temp = *this;
+            ++(*this);
+            return temp;
         }
-        inline bool operator!=(const ReverseIterator& other) const { return current != other.current; }
+
+        inline bool operator!=(const ReverseIterator& other) const {
+            return current != other.current;
+        }
+
         inline T* operator->() const { return current; }
     };
+
 
     ReverseIterator rev_begin() { return ReverseIterator(last, &storage); }
     ReverseIterator rev_end() { return ReverseIterator(nullptr, &storage); }
