@@ -4,12 +4,14 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <memory>
 #include <ostream>
 #include <source_location>
 #include <sstream>
 #include <chrono>
+#include <string>
 
 namespace DecToolsBox{
 
@@ -87,12 +89,18 @@ enum class Flag{
 };
 
 class Messenger{
+private:
+    std::vector<std::function<void(std::string)>> m_additional_actions;
 public:
     Messenger(std::unique_ptr<OutputWrapper> p_output = std::make_unique<OutputWrapper>(), std::string p_type = "DEBUG")
     : m_output(std::move(p_output))
     , m_type(to_upper_case(p_type)){};
     ~Messenger(){};
 
+    inline void add_additional_action(std::function<void(std::string)> p_action){
+        m_additional_actions.push_back(p_action);
+        //std::cout << "size : " << std::to_string(m_additional_actions.size()) << std::endl;
+    };
 
    friend Messenger& operator<<(Messenger& p_self, Flag p_flag) {
         switch (p_flag){
@@ -201,20 +209,27 @@ private:
         ret += m_stream.str();
 
         m_output->print(ret);
+        
+        for(std::function<void(std::string)> action : m_additional_actions){
+            action(ret);
+        }
 
         init();
     }
 };
 
-static Messenger debug_messenger = {std::make_unique<DebugOutputWrapper>(), "DEBUG"};
-static Messenger info_messenger = {std::make_unique<OutputWrapper>(), "INFO"};
-static Messenger error_messenger = {std::make_unique<ErrorOutputWrapper>(), "ERROR"};
-static Messenger success_messenger = {std::make_unique<SuccessOutputWrapper>(), "SUCCESS"};
+inline Messenger debug_messenger = {std::make_unique<DebugOutputWrapper>(), "DEBUG"};
+inline Messenger info_messenger = {std::make_unique<OutputWrapper>(), "INFO"};
+inline Messenger error_messenger = {std::make_unique<ErrorOutputWrapper>(), "ERROR"};
+inline Messenger success_messenger = {std::make_unique<SuccessOutputWrapper>(), "SUCCESS"};
 
 
 }
 
-
+#define DEBUG_BIND_ACTION(P_ACTION) DecToolsBox::debug_messenger.add_additional_action(P_ACTION)
+#define INFO_BIND_ACTION(P_ACTION) DecToolsBox::info_messenger.add_additional_action(P_ACTION)
+#define ERROR_BIND_ACTION(P_ACTION) DecToolsBox::error_messenger.add_additional_action(P_ACTION)
+#define SUCCESS_BIND_ACTION(P_ACTION) DecToolsBox::success_messenger.add_additional_action(P_ACTION)
 
 #define DEBUG_MSG(P_ARGS) DecToolsBox::debug_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
 #define INFO_MSG(P_ARGS) DecToolsBox::info_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
