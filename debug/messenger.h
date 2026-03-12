@@ -7,6 +7,7 @@
 #include <functional>
 #include <iostream>
 #include <memory>
+#include <mutex>
 #include <ostream>
 #include <source_location>
 #include <sstream>
@@ -90,6 +91,7 @@ enum class Flag{
 
 class Messenger{
 private:
+    std::mutex m_mtx;
     std::vector<std::function<void(std::string)>> m_additional_actions;
 public:
     Messenger(std::unique_ptr<OutputWrapper> p_output = std::make_unique<OutputWrapper>(), std::string p_type = "DEBUG")
@@ -98,11 +100,13 @@ public:
     ~Messenger(){};
 
     inline void add_additional_action(std::function<void(std::string)> p_action){
+        std::lock_guard<std::mutex> lock(m_mtx);
         m_additional_actions.push_back(p_action);
         //std::cout << "size : " << std::to_string(m_additional_actions.size()) << std::endl;
     };
 
    friend Messenger& operator<<(Messenger& p_self, Flag p_flag) {
+        bool ret = p_self.m_mtx.try_lock();
         switch (p_flag){
             case Flag::FLAG__END:{
                 p_self.print();
@@ -112,6 +116,7 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, CallerInfo caller_info) {
+        bool ret = p_self.m_mtx.try_lock();
         std::string caller_str(caller_info._func_n);
 
         #ifdef __APPLE__
@@ -127,6 +132,7 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, bool p_data) {
+        bool ret = p_self.m_mtx.try_lock();
         if(p_data){
             p_self.m_stream << "true";
         }else{
@@ -135,16 +141,19 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, char p_data) {
+        bool ret = p_self.m_mtx.try_lock();
         std::string str = std::string(1,p_data);
         p_self.m_stream << str;
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, int p_data) {
+        bool ret = p_self.m_mtx.try_lock();
         std::string str = std::to_string(p_data);
         p_self.m_stream << str;
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, char* p_data) noexcept {
+        bool ret = p_self.m_mtx.try_lock();
         std::string str = p_data;
         p_self.m_stream << str;
         return p_self;
@@ -152,6 +161,7 @@ public:
     
     template<typename  T>
     friend Messenger& operator<<(Messenger& p_self, T p_data) {
+        bool ret = p_self.m_mtx.try_lock();
         if constexpr (std::is_convertible_v<T, std::string>){
             p_self.m_stream << std::string(p_data);
         }else{
@@ -215,6 +225,8 @@ private:
         }
 
         init();
+
+        m_mtx.unlock();
     }
 };
 
