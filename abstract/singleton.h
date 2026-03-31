@@ -1,7 +1,5 @@
 #pragma once
 
-#include "DecToolsBox/debug/messenger.h"
-
 template<typename T>
 class Singleton{
 public:

@@ -5,14 +5,28 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <mutex>
 #include <ostream>
+
+
 #include <source_location>
 #include <sstream>
 #include <chrono>
 #include <string>
+
+#if !_HAS_CXX20
+namespace std{
+    class source_location{
+    public:
+        std::string file_name() const;
+        uint_least32_t line() const;
+        static source_location current();
+    };
+}
+#endif
 
 namespace DecToolsBox{
 
@@ -36,7 +50,7 @@ inline CallerInfo GetCallerInfo(const std::source_location location =
 };
 
 
-inline const char* GetSystemTime(){
+inline std::string GetSystemTime(){
     static std::string time_str;
     const auto now = std::chrono::system_clock::now();
     const auto now_c = std::chrono::system_clock::to_time_t(now);
@@ -57,32 +71,6 @@ inline const std::string to_upper_case(std::string p_str){
     std::transform(ret.begin(), ret.end(), ret.begin(), ::toupper);
     return ret;
 };
-
-class OutputWrapper{
-public:
-    virtual void print(std::string p_str){
-        std::cout << p_str << std::endl;
-    }
-};
-
-class ErrorOutputWrapper : public OutputWrapper{
-public:
-    void print(std::string p_str) override{
-        std::cout << "\033[1;31m" << p_str << "\033[0m" << std::endl;
-    }
-};
-class DebugOutputWrapper : public OutputWrapper{
-public:
-    void print(std::string p_str) override{
-        std::cout << "\033[34m" << p_str << "\033[0m" << std::endl;
-    }
-};
-class SuccessOutputWrapper : public OutputWrapper{
-public:
-    void print(std::string p_str) override{
-        std::cout << "\033[32m" << p_str << "\033[0m" << std::endl;
-    }
-};
 	
 
 enum class Flag{
@@ -91,22 +79,20 @@ enum class Flag{
 
 class Messenger{
 private:
-    std::mutex m_mtx;
     std::vector<std::function<void(std::string)>> m_additional_actions;
 public:
-    Messenger(std::unique_ptr<OutputWrapper> p_output = std::make_unique<OutputWrapper>(), std::string p_type = "DEBUG")
-    : m_output(std::move(p_output))
-    , m_type(to_upper_case(p_type)){};
+    Messenger(std::string p_color_prefix, std::string p_color_suffix, std::string p_type = "DEBUG")
+    : m_color_preffix(p_color_prefix)
+    , m_color_suffix(p_color_suffix)
+    , m_type(p_type){};
     ~Messenger(){};
 
     inline void add_additional_action(std::function<void(std::string)> p_action){
-        std::lock_guard<std::mutex> lock(m_mtx);
         m_additional_actions.push_back(p_action);
         //std::cout << "size : " << std::to_string(m_additional_actions.size()) << std::endl;
     };
 
    friend Messenger& operator<<(Messenger& p_self, Flag p_flag) {
-        bool ret = p_self.m_mtx.try_lock();
         switch (p_flag){
             case Flag::FLAG__END:{
                 p_self.print();
@@ -116,7 +102,6 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, CallerInfo caller_info) {
-        bool ret = p_self.m_mtx.try_lock();
         std::string caller_str(caller_info._func_n);
 
         #ifdef __APPLE__
@@ -132,7 +117,6 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, bool p_data) {
-        bool ret = p_self.m_mtx.try_lock();
         if(p_data){
             p_self.m_stream << "true";
         }else{
@@ -141,19 +125,16 @@ public:
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, char p_data) {
-        bool ret = p_self.m_mtx.try_lock();
         std::string str = std::string(1,p_data);
         p_self.m_stream << str;
         return p_self;
     }
     friend Messenger& operator<<(Messenger& p_self, int p_data) {
-        bool ret = p_self.m_mtx.try_lock();
         std::string str = std::to_string(p_data);
         p_self.m_stream << str;
         return p_self;
     }
-    friend Messenger& operator<<(Messenger& p_self, char* p_data) noexcept {
-        bool ret = p_self.m_mtx.try_lock();
+    friend Messenger& operator<<(Messenger& p_self, std::string p_data) noexcept {
         std::string str = p_data;
         p_self.m_stream << str;
         return p_self;
@@ -161,7 +142,6 @@ public:
     
     template<typename  T>
     friend Messenger& operator<<(Messenger& p_self, T p_data) {
-        bool ret = p_self.m_mtx.try_lock();
         if constexpr (std::is_convertible_v<T, std::string>){
             p_self.m_stream << std::string(p_data);
         }else{
@@ -170,12 +150,19 @@ public:
         return p_self;
     }
 
+    inline void set_output(std::ostream* p_out){
+        m_out = p_out;
+    }
 private:
     std::stringstream m_stream;
-    std::unique_ptr<OutputWrapper> m_output;
 
-    const std::string m_type;
-    std::string m_caller = "";
+    std::ostream* m_out = &std::cout;
+
+    std::string m_color_preffix;
+    std::string m_color_suffix;
+
+    std::string m_type;
+    std::string m_caller;
 
     inline void init(){
         m_stream = std::stringstream("");
@@ -218,7 +205,7 @@ private:
 
         ret += m_stream.str();
 
-        m_output->print(ret);
+        *m_out << m_color_preffix << ret << m_color_suffix << std::endl;
         
         for(std::function<void(std::string)> action : m_additional_actions){
             action(ret);
@@ -226,24 +213,66 @@ private:
 
         init();
 
-        m_mtx.unlock();
     }
 };
 
-inline Messenger debug_messenger = {std::make_unique<DebugOutputWrapper>(), "DEBUG"};
-inline Messenger info_messenger = {std::make_unique<OutputWrapper>(), "INFO"};
-inline Messenger error_messenger = {std::make_unique<ErrorOutputWrapper>(), "ERROR"};
-inline Messenger success_messenger = {std::make_unique<SuccessOutputWrapper>(), "SUCCESS"};
+class DebugMessenger : public Messenger{
+public:
+    DebugMessenger() 
+    : Messenger("\033[34m", "\033[0m", "DEBUG"){};
+    ~DebugMessenger(){}
+};
+
+class InfoMessenger : public Messenger{
+public:
+    InfoMessenger() 
+    : Messenger("\033[0m", "\033[0m", "INFO"){};
+    ~InfoMessenger(){}
+};
+
+class ErrorMessenger : public Messenger{
+public:
+    ErrorMessenger() 
+    : Messenger("\033[1;31m", "\033[0m", "ERROR"){};
+    ~ErrorMessenger(){}
+};
+
+class SuccessMessenger : public Messenger{
+public:
+    SuccessMessenger() 
+    : Messenger("\033[32m", "\033[0m", "SUCCESS"){};
+    ~SuccessMessenger(){}
+};
+
+inline DebugMessenger& debug_messenger(){
+    static DebugMessenger msg;
+    return msg;
+}
+
+inline InfoMessenger& info_messenger(){
+    static InfoMessenger msg;
+    return msg;
+}
+
+inline ErrorMessenger& error_messenger(){
+    static ErrorMessenger msg;
+    return msg;
+}
+
+inline SuccessMessenger& success_messenger(){
+    static SuccessMessenger msg;
+    return msg;
+}
 
 
 }
 
-#define DEBUG_BIND_ACTION(P_ACTION) DecToolsBox::debug_messenger.add_additional_action(P_ACTION)
-#define INFO_BIND_ACTION(P_ACTION) DecToolsBox::info_messenger.add_additional_action(P_ACTION)
-#define ERROR_BIND_ACTION(P_ACTION) DecToolsBox::error_messenger.add_additional_action(P_ACTION)
-#define SUCCESS_BIND_ACTION(P_ACTION) DecToolsBox::success_messenger.add_additional_action(P_ACTION)
+#define DEBUG_BIND_ACTION(P_ACTION) DecToolsBox::debug_messenger().add_additional_action(P_ACTION)
+#define INFO_BIND_ACTION(P_ACTION) DecToolsBox::info_messenger().add_additional_action(P_ACTION)
+#define ERROR_BIND_ACTION(P_ACTION) DecToolsBox::error_messenger().add_additional_action(P_ACTION)
+#define SUCCESS_BIND_ACTION(P_ACTION) DecToolsBox::success_messenger().add_additional_action(P_ACTION)
 
-#define DEBUG_MSG(P_ARGS) DecToolsBox::debug_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
-#define INFO_MSG(P_ARGS) DecToolsBox::info_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
-#define ERROR_MSG(P_ARGS) DecToolsBox::error_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
-#define SUCCESS_MSG(P_ARGS) DecToolsBox::success_messenger << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define DEBUG_MSG(P_ARGS) DecToolsBox::debug_messenger() << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define INFO_MSG(P_ARGS) DecToolsBox::info_messenger() << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define ERROR_MSG(P_ARGS) DecToolsBox::error_messenger() << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
+#define SUCCESS_MSG(P_ARGS) DecToolsBox::success_messenger() << DecToolsBox::GetCallerInfo(std::source_location::current())  << P_ARGS << DecToolsBox::Flag::FLAG__END
