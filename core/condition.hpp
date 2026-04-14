@@ -2,8 +2,14 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
+
+class BaseRule{
+public:
+    virtual bool is_pass() const{ return true; };
+};
 
 struct Condition {
     enum class Type {
@@ -15,7 +21,7 @@ private:
     struct Item {
         int group;
         Type type;
-        std::function<bool()> func;
+        std::shared_ptr<BaseRule> rule;
     };
 
     std::vector<Item> m_items;
@@ -62,7 +68,7 @@ public:
         std::map<int, bool> alternative_ret;
 
         for (const Item& item : m_items) {
-            bool ret = item.func();
+            bool ret = item.rule->is_pass();
             Type type = item.type;
 
             m_last_result.emplace_back(type, ret);
@@ -95,13 +101,17 @@ public:
         return result();
     }
 
-    inline Condition& add_required(std::function<bool()> p_func) {
-        m_items.push_back({ -1, Type::REQUIRED, p_func });
+    template<typename T>
+    Condition& add_required(const T& p_rule) {
+        static_assert(std::derived_from<T, BaseRule>, "T must be derived from BaseRule");
+        m_items.push_back({ -1, Type::REQUIRED, std::make_shared<T>(p_rule)});
         return *this;
     }
 
-    inline Condition& add_alternative(int p_group, std::function<bool()> p_func) {
-        m_items.push_back({ p_group, Type::ALTERNATIVE, p_func });
+    template<typename T>
+    Condition& add_alternative(int p_group, const T& p_rule) {
+        static_assert(std::derived_from<T, BaseRule>, "T must be derived from BaseRule");
+        m_items.push_back({ p_group, Type::ALTERNATIVE, std::make_shared<T>(p_rule)});
         return *this;
     }
 
