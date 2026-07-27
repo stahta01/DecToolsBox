@@ -108,8 +108,8 @@ public:
             int last_slash_pos = caller_str.find_last_of("/");
         #elif _WIN32
             int last_slash_pos = caller_str.find_last_of("\\");
-        #elif __linux__
-           int last_slash_pos = caller_str.find_last_of("/");
+        #else
+            int last_slash_pos = caller_str.find_last_of("/");
         #endif
 
         p_self.m_caller = caller_str.substr(last_slash_pos + 1);
